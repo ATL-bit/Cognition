@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cortex Quizzes</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- MathJax for rendering LaTeX math formulas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.js"></script>
+    <style>
+        /* Custom font import for general text */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+        
+        /* Apply Inter font and clean background */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* Slate-900 for a dark theme */
+        }
+        
+        /* Custom style for the main title font (Impact fallback to sans-serif) */
+        #main-title {
+            font-family: Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif;
+            letter-spacing: 3px;
+            text-shadow: 3px 3px #374151; /* Gray-700 shadow for depth */
+        }
+
+        /* Enhanced Animations and Transitions */
+        .card-transition {
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+            transform: scale(1);
+        }
+
+        /* Subject and Level Button Hover */
+        .subject-btn:hover, .class-btn:hover:not(.class-selected) {
+            transform: translateY(-4px) scale(1.01);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -2px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Selected Class Button */
+        .class-selected {
+            transform: scale(1.05);
+            box-shadow: 0 0 0 4px #4f46e5; /* Inner Indigo Glow */
+            border-color: #a5b4fc;
+        }
+
+        /* Action Button Hover/Active */
+        .action-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.4);
+        }
+        
+        /* Timer Display */
+        #timer-display {
+            transition: color 0.3s ease;
+        }
+        .timer-low {
+            color: #f87171; /* Red-400 */
+            font-weight: bold;
+            animation: pulse-red 1s infinite;
+        }
+        @keyframes pulse-red {
+            0% { opacity: 1; }
+            50% { opacity: 0.8; }
+            100% { opacity: 1; }
+        }
+
+        /* Progress Bar styles */
+        #progress-bar {
+            height: 10px;
+            background-color: #4f46e5; /* Indigo-600 */
+            transition: width 1s linear, background-color 0.5s ease;
+        }
+        .progress-bar-warning {
+            background-color: #f59e0b; /* Amber-500 */
+        }
+        .progress-bar-danger {
+            background-color: #ef4444; /* Red-500 */
+        }
+        
+        /* Entry Animation (Optional, for better visual transitions) */
+        @keyframes fadeInScale {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        #content-area > div {
+            animation: fadeInScale 0.4s ease-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- Main Application Container -->
+    <div id="app" class="w-full max-w-xl bg-gray-800 rounded-xl shadow-2xl p-6 md:p-8 text-white">
+        
+        <!-- Static Brand Name (H1) - Impact Font -->
+        <h1 id="main-title" class="text-3xl md:text-4xl font-extrabold text-center text-indigo-400 mb-2 uppercase">
+            CORTEX QUIZZES
+        </h1>
+        
+        <!-- Dynamic Title/Subtitle (H2) -->
+        <h2 id="current-title" class="text-xl font-semibold text-center text-gray-300 mb-6">
+            Loading...
+        </h2>
+
+        <div id="content-area">
+            <!-- Dynamic content rendering -->
+            <div class="flex justify-center items-center h-40">
+                <p>Starting application...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- QUIZ DATA STRUCTURE (Same as before, ensuring educational appropriateness) ---
+        const quizData = {
+            Math: {
+                'Level 1': [ // Simplified for Class 1-4 level (No Timer)
+                    { q: "What is 5 plus 3?", options: ["7", "8", "9", "10"], a: "8" },
+                    { q: "What is 4 multiplied by 2?", options: ["6", "8", "10", "12"], a: "8" },
+                    { q: "Solve for x: $x + 1 = 6$", options: ["4", "5", "7", "6"], a: "5" },
+                    { q: "What is 10 minus 7?", options: ["2", "3", "4", "5"], a: "3" },
+                    { q: "How many corners does a triangle have?", options: ["2", "3", "4", "5"], a: "3" },
+                    { q: "Which number is an even number?", options: ["11", "13", "16", "17"], a: "16" },
+                    { q: "What is the result of $2 \\times 3 + 1$?", options: ["5", "7", "8", "10"], a: "7" },
+                    { q: "If you have 6 toys and give away 2, how many are left?", options: ["3", "4", "5", "6"], a: "4" },
+                    { q: "What comes next: 10, 20, 30, ...?", options: ["35", "40", "50", "100"], a: "40" },
+                    { q: "Is 100 bigger than 50?", options: ["Yes", "No"], a: "Yes" },
+                ],
+                'Level 2': [ // Moderate Difficulty (60s total timer)
+                    { q: "If $2x + 3 = 15$, what is x?", options: ["4", "6", "9", "12"], a: "6" },
+                    { q: "What is the next number in the Fibonacci sequence: 1, 1, 2, 3, 5, 8, ...?", options: ["10", "11", "13", "16"], a: "13" },
+                    { q: "A circle with radius 5 has an area of:", options: ["$5\\pi$", "$10\\pi$", "$25\\pi$", "$50\\pi$"], a: "$25\\pi$" },
+                    { q: "What is the square root of 81?", options: ["8", "9", "18", "40.5"], a: "9" },
+                    { q: "What is the product of 4 and 0.25?", options: ["0.5", "1", "1.5", "2"], a: "1" },
+                    { q: "Simplify the expression: $3(2x - 1) + 5$", options: ["$6x + 2$", "$6x + 4$", "$6x - 2$", "$6x + 5$"], a: "$6x + 2$" },
+                    { q: "What is the slope of the line $y = 3x - 5$?", options: ["-5", "3", "-3", "1"], a: "3" },
+                    { q: "How many degrees are in a straight angle?", options: ["90", "180", "270", "360"], a: "180" },
+                    { q: "Calculate $10^3$", options: ["30", "100", "1000", "10000"], a: "1000" },
+                    { q: "Which of these is a prime number?", options: ["9", "15", "17", "21"], a: "17" },
+                ],
+                'Level 3': [ // Advanced Difficulty (45s total timer)
+                    { q: "What is the derivative of $\\sin(x)$?", options: ["$\\cos(x)$", "$-\\cos(x)$", "$\\tan(x)$", "$\\sec(x)$"], a: "$\\cos(x)$" },
+                    { q: "If a=3 and b=4, what is c in $a^2 + b^2 = c^2$?", options: ["5", "7", "10", "25"], a: "5" },
+                    { q: "What is the determinant of the $2 \\times 2$ identity matrix?", options: ["0", "1", "2", "-1"], a: "1" },
+                    { q: "What is the limit of $\\frac{1}{n}$ as $n \\to \\infty$?", options: ["1", "0", "$\\infty$", "-1"], a: "0" },
+                    { q: "How many permutations of 3 distinct items are possible?", options: ["3", "6", "9", "27"], a: "6" },
+                    { q: "What is the integral of $2x\\,dx$?", options: ["$x^2 + C$", "$2x^2 + C$", "$2 + C$", "1"], a: "$x^2 + C$" },
+                    { q: "If $\\log_{10}(x) = 2$, what is x?", options: ["10", "20", "100", "1000"], a: "100" },
+                    { q: "What is the formula for the volume of a sphere?", options: ["$\\pi r^2 h$", "$4\\pi r^2$", "$\\frac{4}{3}\\pi r^3$", "$\\frac{1}{3}\\pi r^2 h$"], a: "$\\frac{4}{3}\\pi r^3$" },
+                    { q: "The set of all possible outcomes of an experiment is called the:", options: ["Event", "Sample Space", "Probability", "Statistic"], a: "Sample Space" },
+                    { q: "What is $\\sqrt{-1}$?", options: ["1", "$i$", "0", "-1"], a: "$i$" },
+                ]
+            },
+            Science: {
+                'Level 1': [ 
+                    { q: "What planet is known as the Red Planet?", options: ["Venus", "Mars", "Jupiter", "Saturn"], a: "Mars" },
+                    { q: "What is the chemical symbol for water?", options: ["O2", "W", "H2O", "CO2"], a: "H2O" },
+                    { q: "Which organ helps us breathe?", options: ["Stomach", "Lungs", "Brain", "Heart"], a: "Lungs" },
+                    { q: "What makes an apple fall to the ground?", options: ["Wind", "Friction", "Gravity", "Pushing"], a: "Gravity" },
+                    { q: "The process by which plants make their own food is called:", options: ["Drinking", "Photosynthesis", "Sleeping", "Eating"], a: "Photosynthesis" },
+                    { q: "What is the freezing point of water in Celsius?", options: ["10°C", "0°C", "32°C", "100°C"], a: "0°C" },
+                    { q: "What gas do plants take in from the air?", options: ["Oxygen", "Nitrogen", "Carbon Dioxide", "Hydrogen"], a: "Carbon Dioxide" },
+                    { q: "Is the sun a star or a planet?", options: ["Star", "Planet"], a: "Star" },
+                    { q: "Which of these is NOT a mammal?", options: ["Dog", "Cat", "Snake", "Human"], a: "Snake" },
+                    { q: "What is the state of matter of an ice cube?", options: ["Liquid", "Gas", "Plasma", "Solid"], a: "Solid" },
+                ],
+                'Level 2': [
+                    { q: "What are the three common states of matter?", options: ["Hot, Cold, Warm", "Solid, Liquid, Gas", "Small, Medium, Large", "Plasma, Liquid, Gas"], a: "Solid, Liquid, Gas" },
+                    { q: "What is the main function of red blood cells?", options: ["Fighting infection", "Clotting blood", "Carrying oxygen", "Storing fat"], a: "Carrying oxygen" },
+                    { q: "Which particle determines the atomic number of an element?", options: ["Neutron", "Electron", "Proton", "Photon"], a: "Proton" },
+                    { q: "The theory of evolution by natural selection was proposed by:", options: ["Albert Einstein", "Isaac Newton", "Charles Darwin", "Galileo Galilei"], a: "Charles Darwin" },
+                    { q: "What unit measures electrical current?", options: ["Volt", "Watt", "Ohm", "Ampere"], a: "Ampere" },
+                    { q: "What is a substance that cannot be broken down into simpler substances by chemical means?", options: ["Compound", "Mixture", "Element", "Molecule"], a: "Element" },
+                    { q: "Which type of mirror is used in car headlights to produce a parallel beam of light?", options: ["Plane", "Convex", "Concave", "Cylindrical"], a: "Concave" },
+                    { q: "What is the powerhouse of the cell?", options: ["Nucleus", "Cytoplasm", "Mitochondria", "Ribosome"], a: "Mitochondria" },
+                    { q: "If an object is accelerating, its speed must be changing.", options: ["True", "False"], a: "False" },
+                    { q: "In the periodic table, what are the vertical columns called?", options: ["Periods", "Rows", "Blocks", "Groups"], a: "Groups" },
+                ],
+                'Level 3': [
+                    { q: "What is the fundamental difference between DNA and RNA?", options: ["Base T vs U", "Sugar type", "Double vs Single Strand", "All of the above"], a: "All of the above" },
+                    { q: "According to Einstein's famous equation, $E=mc^2$, 'c' represents:", options: ["Mass", "Energy", "Speed of Light", "Charge"], a: "Speed of Light" },
+                    { q: "The function of a ribosome is to synthesize:", options: ["Lipids", "Carbohydrates", "Proteins", "Nucleic Acids"], a: "Proteins" },
+                    { q: "What is the SI unit of force?", options: ["Joule", "Watt", "Newton", "Pascal"], a: "Newton" },
+                    { q: "What type of bonding involves the sharing of electron pairs?", options: ["Ionic", "Metallic", "Covalent", "Van der Waals"], a: "Covalent" },
+                    { q: "The process of a solid turning directly into a gas is called:", options: ["Evaporation", "Condensation", "Sublimation", "Deposition"], a: "Sublimation" },
+                    { q: "What is the term for an atom that has gained or lost electrons?", options: ["Isotope", "Ion", "Molecule", "Isomer"], a: "Ion" },
+                    { q: "What part of the brain controls balance and coordination?", options: ["Cerebrum", "Cerebellum", "Brainstem", "Hypothalamus"], a: "Cerebellum" },
+                    { q: "What is the approximate speed of sound in dry air at $20 \\text{ °C}$?", options: ["$100 \\text{ m/s}$", "$343 \\text{ m/s}$", "$1500 \\text{ m/s}$", "$300,000 \\text{ km/s}$"], a: "343 m/s" },
+                    { q: "Who developed the first polio vaccine?", options: ["Louis Pasteur", "Jonas Salk", "Alexander Fleming", "Robert Koch"], a: "Jonas Salk" },
+                ]
+            },
+            History: {
+                'Level 1': [
+                    { q: "Who was the first President of the United States?", options: ["Thomas Jefferson", "Abraham Lincoln", "George Washington", "John Adams"], a: "George Washington" },
+                    { q: "Which animal did early people ride to cross the Silk Road?", options: ["Horse", "Elephant", "Camel", "Llama"], a: "Camel" },
+                    { q: "What is the name of the big river that runs through Egypt?", options: ["Amazon", "Nile", "Mississippi", "Thames"], a: "Nile" },
+                    { q: "What ancient civilization built the pyramids?", options: ["Romans", "Greeks", "Egyptians", "Mayans"], a: "Egyptians" },
+                    { q: "Which document says the USA is a free country?", options: ["The Constitution", "Bill of Rights", "Declaration of Independence", "Magna Carta"], a: "Declaration of Independence" },
+                    { q: "Who is known for painting the Mona Lisa?", options: ["Van Gogh", "Michelangelo", "Leonardo da Vinci", "Raphael"], a: "Leonardo da Vinci" },
+                    { q: "In what year did the Titanic sink?", options: ["1910", "1912", "1914", "1916"], a: "1912" },
+                    { q: "What was the system of rule with Kings and Queens in the Middle Ages?", options: ["Democracy", "Feudalism", "Capitalism", "Communism"], a: "Feudalism" },
+                    { q: "The period known as the Renaissance began in which country?", options: ["Germany", "France", "Italy", "Spain"], a: "Italy" },
+                    { q: "What war happened before World War II?", options: ["Korean War", "World War I", "Vietnam War", "Cold War"], a: "World War I" },
+                ],
+                'Level 2': [
+                    { q: "Which Roman Emperor made Christianity the state religion?", options: ["Nero", "Augustus", "Constantine", "Diocletian"], a: "Constantine" },
+                    { q: "What was the primary cause of the Opium Wars in China?", options: ["Territorial disputes", "Drug trade", "Religious conflicts", "Succession crisis"], a: "Drug trade" },
+                    { q: "The famous 'I Have a Dream' speech was delivered by:", options: ["Malcolm X", "Nelson Mandela", "Martin Luther King Jr.", "Rosa Parks"], a: "Martin Luther King Jr." },
+                    { q: "What empire did the Spanish conquistador Hernán Cortés conquer?", options: ["Inca", "Aztec", "Maya", "Tupi"], a: "Aztec" },
+                    { q: "The term 'Cold War' primarily refers to the tension between the USA and:", options: ["China", "Germany", "Soviet Union", "Japan"], a: "Soviet Union" },
+                    { q: "Who was the leader of the Soviet Union during the Cuban Missile Crisis?", options: ["Joseph Stalin", "Mikhail Gorbachev", "Nikita Khrushchev", "Leon Trotsky"], a: "Nikita Khrushchev" },
+                    { q: "The Black Death was caused by which type of pathogen?", options: ["Virus", "Bacteria", "Fungus", "Parasite"], a: "Bacteria" },
+                    { q: "Where was Julius Caesar assassinated?", options: ["His Palace", "The Forum", "The Senate House", "Gaul"], a: "The Senate House" },
+                    { q: "Which city was the center of the Byzantine Empire?", options: ["Rome", "Athens", "Alexandria", "Constantinople"], a: "Constantinople" },
+                    { q: "The invention of the printing press by Gutenberg happened in which century?", options: ["14th", "15th", "16th", "17th"], a: "15th" },
+                ],
+                'Level 3': [
+                    { q: "What was the name of the treaty that officially ended World War I?", options: ["Treaty of Paris", "Treaty of Versailles", "Treaty of Ghent", "Treaty of Rome"], a: "Treaty of Versailles" },
+                    { q: "Who formulated the theory of historical materialism?", options: ["Max Weber", "Karl Marx", "Friedrich Engels", "Vladimir Lenin"], a: "Karl Marx" },
+                    { q: "The Battle of Thermopylae was fought between the Spartans and the:", options: ["Romans", "Persians", "Athenians", "Macedonians"], a: "Persians" },
+                    { q: "The term 'Iron Curtain' was popularized by which British Prime Minister?", options: ["Neville Chamberlain", "Clement Attlee", "Winston Churchill", "Margaret Thatcher"], a: "Winston Churchill" },
+                    { q: "The Meiji Restoration took place in which country?", options: ["China", "Korea", "Japan", "Vietnam"], a: "Japan" },
+                    { q: "Which queen was executed in 1587 after being implicated in plots against Queen Elizabeth I?", options: ["Mary I", "Anne Boleyn", "Mary, Queen of Scots", "Catherine of Aragon"], a: "Mary, Queen of Scots" },
+                    { q: "What was the name of the route that connected the East and West for trade in ancient times?", options: ["Spice Route", "Incense Route", "Silk Road", "Gold Road"], a: "Silk Road" },
+                    { q: "What was the primary goal of the Crusades?", options: ["To establish trade routes", "To retake the Holy Land", "To explore new continents", "To spread democracy"], a: "To retake the Holy Land" },
+                    { q: "The concept of 'Life, Liberty, and the pursuit of Happiness' comes from:", options: ["The US Constitution", "The Declaration of Independence", "The Bill of Rights", "Common Sense"], a: "The Declaration of Independence" },
+                    { q: "The Enlightenment era is also known as the Age of:", options: ["Exploration", "Reason", "Revolutions", "Absolutism"], a: "Reason" },
+                ]
+            },
+            SST: { // Social Studies
+                'Level 1': [ 
+                    { q: "SST is short for Social Studies.", options: ["True", "False"], a: "True" },
+                    { q: "What is the capital of France?", options: ["Berlin", "London", "Paris", "Rome"], a: "Paris" },
+                    { q: "Which ocean is the largest on Earth?", options: ["Atlantic", "Indian", "Arctic", "Pacific"], a: "Pacific" },
+                    { q: "A person who draws maps is called a:", options: ["Biologist", "Cartographer", "Historian", "Artist"], a: "Cartographer" },
+                    { q: "The law-making branch of the US government is called:", options: ["Executive", "Judicial", "Legislative", "Federal"], a: "Legislative" },
+                    { q: "Which of these is a non-renewable resource?", options: ["Sunlight", "Wind", "Coal", "Water"], a: "Coal" },
+                    { q: "The study of human populations is called:", options: ["Sociology", "Psychology", "Demography", "Anthropology"], a: "Demography" },
+                    { q: "The highest mountain in the world is Mount Everest.", options: ["True", "False"], a: "True" },
+                    { q: "What is the capital city of Australia?", options: ["Sydney", "Melbourne", "Canberra", "Perth"], a: "Canberra" },
+                    { q: "Which parallel of latitude is halfway between the North and South Poles?", options: ["Tropic of Cancer", "Arctic Circle", "Equator", "Prime Meridian"], a: "Equator" },
+                ],
+                'Level 2': [
+                    { q: "The study of map-making is called:", options: ["Geography", "Cartography", "Topography", "Geology"], a: "Cartography" },
+                    { q: "Which US state is known as the Sunshine State?", options: ["California", "Texas", "Florida", "Arizona"], a: "Florida" },
+                    { q: "The highest mountain in the world is Mount Everest.", options: ["True", "False"], a: "True" },
+                    { q: "What is the capital city of Australia?", options: ["Sydney", "Melbourne", "Canberra", "Perth"], a: "Canberra" },
+                    { q: "A primary source of historical information is:", options: ["A textbook", "An encyclopedia", "A diary entry", "A documentary"], a: "A diary entry" },
+                    { q: "In which month is the American Independence Day celebrated?", options: ["June", "July", "August", "September"], a: "July" },
+                    { q: "The term 'monarchy' refers to a system ruled by:", options: ["The people", "The wealthy", "A single person (King/Queen)", "The military"], a: "A single person (King/Queen)" },
+                    { q: "Which parallel of latitude is halfway between the North and South Poles?", options: ["Tropic of Cancer", "Arctic Circle", "Equator", "Prime Meridian"], a: "Equator" },
+                    { q: "What is the name for the trade of goods and services without the use of money?", options: ["Barter", "Exchange", "Mercantilism", "Capitalism"], a: "Barter" },
+                    { q: "The largest population density is generally found near:", options: ["Mountains", "Deserts", "Rivers and coasts", "Polar regions"], a: "Rivers and coasts" },
+                ],
+                'Level 3': [
+                    { q: "In a market economy, decisions are primarily made by:", options: ["The government", "Individual consumers and firms", "A central planning board", "Historical tradition"], a: "Individual consumers and firms" },
+                    { q: "What is the term for a system of government where power is divided between a national government and state governments?", options: ["Unitary", "Confederal", "Federal", "Autocratic"], a: "Federal" },
+                    { q: "Which international organization was formed to maintain global peace after WWII?", options: ["NATO", "The UN", "The EU", "G7"], a: "The UN" },
+                    { q: "The doctrine that allows the US Supreme Court to declare laws unconstitutional is:", options: ["Habeas Corpus", "Judicial Review", "Checks and Balances", "Federalism"], a: "Judicial Review" },
+                    { q: "What is the primary function of the World Trade Organization (WTO)?", options: ["Providing aid to developing countries", "Regulating global health", "Governing international trade", "Maintaining global security"], a: "Governing international trade" },
+                    { q: "Which term describes a severe economic contraction characterized by high unemployment and business failures?", options: ["Recession", "Inflation", "Depression", "Stagflation"], a: "Depression" },
+                    { q: "The major types of rock are Igneous, Sedimentary, and:", options: ["Basalt", "Quartz", "Metamorphic", "Sandstone"], a: "Metamorphic" },
+                    { q: "The concept of 'Tragedy of the Commons' relates to:", options: ["Overuse of shared resources", "Failure of monarchies", "Natural disasters", "Economic monopolies"], a: "Overuse of shared resources" },
+                    { q: "What is the term for the process of people moving from rural areas to cities?", options: ["Emigration", "Immigration", "Urbanization", "Globalization"], a: "Urbanization" },
+                    { q: "Which continent is the least populated?", options: ["Asia", "Africa", "South America", "Antarctica"], a: "Antarctica" },
+                ]
+            },
+            English: {
+                'Level 1': [
+                    { q: "Which of these is a person, place, or thing?", options: ["Verb", "Adjective", "Noun", "Adverb"], a: "Noun" },
+                    { q: "What is the past tense of 'Eat'?", options: ["Eaten", "Ate", "Eated", "Eating"], a: "Ate" },
+                    { q: "Identify the describing word (adjective): The blue car.", options: ["The", "Car", "Blue", "Is"], a: "Blue" },
+                    { q: "Which punctuation mark is used at the end of a question?", options: ["Comma", "Period", "Question Mark", "Apostrophe"], a: "Question Mark" },
+                    { q: "The correct plural form of 'dog' is:", options: ["Dog's", "Dogs", "Doges", "Doggos"], a: "Dogs" },
+                    { q: "The word that means the same as 'happy' is an:", options: ["Antonym", "Homonym", "Synonym", "Acronym"], a: "Synonym" },
+                    { q: "Which of these words is an action word (verb)?", options: ["Tree", "Slowly", "Jump", "Loud"], a: "Jump" },
+                    { q: "A word used to connect sentences or clauses (like 'and' or 'but') is a:", options: ["Adverb", "Interjection", "Conjunction", "Article"], a: "Conjunction" },
+                    { q: "What is a group of lines in a poem called?", options: ["Chapter", "Paragraph", "Stanza", "Rhyme"], a: "Stanza" },
+                    { q: "Which of these is a person, place, or thing?", options: ["Quickly", "Run", "Happiness", "Under"], a: "Happiness" },
+                ],
+                'Level 2': [
+                    { q: "A word that describes a verb, adjective, or another adverb is called an:", options: ["Adjective", "Adverb", "Conjunction", "Preposition"], a: "Adverb" },
+                    { q: "The use of 'like' or 'as' to compare two unlike things is a:", options: ["Metaphor", "Simile", "Hyperbole", "Personification"], a: "Simile" },
+                    { q: "The correct punctuation for an imperative sentence is usually a:", options: ["Question Mark", "Comma", "Exclamation Point or Period", "Semicolon"], a: "Exclamation Point or Period" },
+                    { q: "Which sentence uses the passive voice?", options: ["The dog chased the cat.", "The cat was chased by the dog.", "The dog is chasing the cat.", "Chasing the cat, the dog ran."], a: "The cat was chased by the dog." },
+                    { q: "What is a stanza in poetry?", options: ["A type of meter", "A rhyming pattern", "A group of lines forming a division", "A figure of speech"], a: "A group of lines forming a division" },
+                    { q: "Identify the pronoun in the sentence: 'She quickly finished her homework.'", options: ["Quickly", "Finished", "Homework", "She"], a: "She" },
+                    { q: "The word 'elucidate' most closely means:", options: ["To confuse", "To clarify", "To simplify", "To summarize"], a: "To clarify" },
+                    { q: "What is the collective noun for a group of lions?", options: ["Flock", "Herd", "Pride", "Swarm"], a: "Pride" },
+                    { q: "The main idea or central theme of a text is the:", options: ["Setting", "Plot", "Theme", "Character"], a: "Theme" },
+                    { q: "Which type of sentence expresses a strong feeling or emotion?", options: ["Declarative", "Interrogative", "Imperative", "Exclamatory"], a: "Exclamatory" },
+                ],
+                'Level 3': [
+                    { q: "Which literary device involves a character speaking their thoughts aloud to the audience, regardless of any listeners present?", options: ["Aside", "Dialogue", "Soliloquy", "Monologue"], a: "Soliloquy" },
+                    { q: "The word 'ephemeral' means:", options: ["Lasting a long time", "Existing forever", "Lasting for a very short time", "Growing quickly"], a: "Lasting for a very short time" },
+                    { q: "In a sentence, the subject performs the action of the verb.", options: ["True", "False"], a: "True" },
+                    { q: "Which figure of speech uses an exaggeration for emphasis?", options: ["Onomatopoeia", "Personification", "Hyperbole", "Oxymoron"], a: "Hyperbole" },
+                    { q: "A dependent clause used as an adjective is called a:", options: ["Noun clause", "Adverbial clause", "Subordinate clause", "Relative clause"], a: "Relative clause" },
+                    { q: "What is the term for a figure of speech where a part represents the whole (e.g., 'wheels' for a car)?", options: ["Metonymy", "Synecdoche", "Irony", "Pun"], a: "Synecdoche" },
+                    { q: "The philosophical movement that emphasizes individual existence, freedom, and choice is:", options: ["Romanticism", "Existentialism", "Rationalism", "Stoicism"], a: "Existentialism" },
+                    { q: "What is the correct use of the comma in a series of three or more items?", options: ["Oxford Comma (optional)", "Always omit it", "Always use it before 'and'/'or'", "Never use it before the last item"], a: "Oxford Comma (optional)" },
+                    { q: "The literary technique of hinting at future events is called:", options: ["Flashback", "Foreshadowing", "Suspense", "Allusion"], a: "Foreshadowing" },
+                    { q: "Which of these is a coordinating conjunction?", options: ["Although", "Since", "For", "Therefore"], a: "For" },
+                ]
+            },
+            Computer: {
+                'Level 1': [
+                    { q: "What does CPU stand for?", options: ["Central Processing Unit", "Computer Program Unit", "Control Power Utility", "Core Processing Utility"], a: "Central Processing Unit" },
+                    { q: "Which key is used to start a new line of text?", options: ["Alt", "Enter", "Tab", "Shift"], a: "Enter" },
+                    { q: "What is the screen of a computer called?", options: ["Printer", "Monitor", "Keyboard", "Mouse"], a: "Monitor" },
+                    { q: "What is the primary function of a mouse?", options: ["Typing text", "Controlling the cursor", "Storing data", "Printing documents"], a: "Controlling the cursor" },
+                    { q: "Which term refers to the physical components of a computer system?", options: ["Software", "Data", "Hardware", "Operating System"], a: "Hardware" },
+                    { q: "Which program is used to view web pages?", options: ["Word Processor", "Spreadsheet", "Browser", "Compiler"], a: "Browser" },
+                    { q: "What is the short-term memory of the computer?", options: ["ROM", "Hard Drive", "RAM", "CPU"], a: "RAM" },
+                    { q: "Which icon is commonly used to save a document?", options: ["Printer", "Floppy Disk", "Pencil", "Folder"], a: "Floppy Disk" },
+                    { q: "What do we call a small program or game on a phone or tablet?", options: ["File", "App", "Website", "Folder"], a: "App" },
+                    { q: "Which part of the computer do you type on?", options: ["Monitor", "Mouse", "Keyboard", "CPU"], a: "Keyboard" },
+                ],
+                'Level 2': [
+                    { q: "The main circuit board of a computer is called the:", options: ["RAM", "CPU", "Motherboard", "Hard Drive"], a: "Motherboard" },
+                    { q: "What is a 'bug' in programming?", options: ["A physical insect", "An error in code", "A small program", "A type of virus"], a: "An error in code" },
+                    { q: "1 Gigabyte (GB) is equal to how many Kilobytes (KB)?", options: ["1000", "1024", "1024 * 1024", "10240"], a: "1024 * 1024" },
+                    { q: "Which programming language is often used for web development, specifically client-side scripting?", options: ["Python", "C++", "Java", "JavaScript"], a: "JavaScript" },
+                    { q: "What does 'HTTP' stand for?", options: ["HyperText Transfer Protocol", "High-Tech Television Program", "Hyper Transfer Tool Package", "Home Transfer Test Protocol"], a: "HyperText Transfer Protocol" },
+                    { q: "What is the binary representation of the decimal number 5?", options: ["101", "011", "110", "100"], a: "101" },
+                    { q: "An unauthorized access to data is a breach of:", options: ["Efficiency", "Security", "Usability", "Integrity"], a: "Security" },
+                    { q: "The process of converting code into machine-readable instructions is called:", options: ["Debugging", "Interpreting", "Compiling", "Executing"], a: "Compiling" },
+                    { q: "What does 'URL' stand for?", options: ["Uniform Resource Locator", "Universal Reference Link", "User Resource License", "Unique Remote Link"], a: "Uniform Resource Locator" },
+                    { q: "Which topology connects every node to a central device like a hub or switch?", options: ["Bus", "Ring", "Star", "Mesh"], a: "Star" },
+                ],
+                'Level 3': [
+                    { q: "Which protocol is used for sending email?", options: ["HTTP", "SMTP", "FTP", "POP3"], a: "SMTP" },
+                    { q: "What is the time complexity of searching a sorted array using binary search?", options: ["$O(n)$", "$O(\\log n)$", "$O(n^2)$", "$O(1)$"], a: "$O(\\log n)$" },
+                    { q: "A 'relational database' organizes data into:", options: ["Graphs", "Nodes and edges", "Tables (rows and columns)", "Objects"], a: "Tables (rows and columns)" },
+                    { q: "What is the concept of bundling data and methods that operate on that data into a single unit?", options: ["Inheritance", "Polymorphism", "Encapsulation", "Abstraction"], a: "Encapsulation" },
+                    { q: "Which sorting algorithm has a worst-case time complexity of $O(n^2)$ but is known for its simplicity?", options: ["Merge Sort", "Quick Sort", "Insertion Sort", "Heap Sort"], a: "Insertion Sort" },
+                    { q: "The term used for a virtual copy of the operating system environment is:", options: ["Container", "Virtual Machine", "Cloud Server", "Host"], a: "Virtual Machine" },
+                    { q: "What is the default port number for HTTP?", options: ["21", "23", "80", "443"], a: "80" },
+                    { q: "In cryptography, what is a public key paired with?", options: ["Private Key", "Symmetric Key", "Hash Function", "Digital Certificate"], a: "Private Key" },
+                    { q: "What is the SQL command used to retrieve data from a database?", options: ["UPDATE", "INSERT", "SELECT", "DELETE"], a: "SELECT" },
+                    { q: "What is the purpose of DNS (Domain Name System)?", options: ["Transferring files", "Sending emails", "Translating domain names to IP addresses", "Providing secure connections"], a: "Translating domain names to IP addresses" },
+                ]
+            }
+        };
+
+        // --- TIMER CONFIGURATION (in seconds) - TOTAL TEST TIME ---
+        const quizTimers = {
+            'Level 1': 0,  // No timer
+            'Level 2': 60, // 1 minute total
+            'Level 3': 45, // 45 seconds total
+        };
+
+        // --- APPLICATION STATE ---
+        let state = {
+            currentView: 'userInfo',
+            userName: '',
+            academicClass: null,
+            selectedClass: null,
+            selectedLevel: null,
+            currentQuestionIndex: 0,
+            score: 0,
+            userAnswers: [],
+            questions: [],
+            timerId: null, // Stores the setInterval ID
+            timeLeft: 0,   // Seconds remaining
+            totalTime: 0   // Total duration for the quiz
+        };
+
+        const appDiv = document.getElementById('content-area');
+
+        // --- TIMER FUNCTIONS ---
+        
+        /** Clears any running timer interval. */
+        const stopTimer = () => {
+            if (state.timerId) {
+                clearInterval(state.timerId);
+                state.timerId = null;
+            }
+        };
+
+        /** Starts the overall quiz timer if it's not running and duration > 0. */
+        const startTotalTimer = () => {
+            if (state.timerId || state.totalTime <= 0) {
+                return; // Already running or not timed
+            }
+
+            state.timeLeft = state.totalTime;
+
+            state.timerId = setInterval(() => {
+                state.timeLeft--;
+                
+                // Update UI elements
+                const timerDisplay = document.getElementById('timer-display');
+                const progressBar = document.getElementById('progress-bar');
+                
+                if (timerDisplay) {
+                    timerDisplay.textContent = `Time Left: ${state.timeLeft}s`;
+                    // Visual warning for low time
+                    if (state.timeLeft <= 10) {
+                        timerDisplay.classList.add('timer-low');
+                    } else {
+                        timerDisplay.classList.remove('timer-low');
+                    }
+                }
+
+                if (progressBar) {
+                    const percentage = (state.timeLeft / state.totalTime) * 100;
+                    progressBar.style.width = `${percentage}%`;
+                    
+                    // Progress bar color change
+                    progressBar.classList.remove('progress-bar-warning', 'progress-bar-danger');
+                    if (percentage <= 20) {
+                        progressBar.classList.add('progress-bar-danger');
+                    } else if (percentage <= 40) {
+                        progressBar.classList.add('progress-bar-warning');
+                    }
+                }
+
+                if (state.timeLeft <= 0) {
+                    // Time's up! Force end quiz.
+                    stopTimer();
+                    endQuizDueToTimeout();
+                }
+            }, 1000);
+        };
+
+        /** Forces the quiz to end when the timer runs out. */
+        const endQuizDueToTimeout = () => {
+            // Fill remaining unanswered questions with "No Answer"
+            while (state.userAnswers.length < state.questions.length) {
+                state.userAnswers.push('No Answer (Timeout/Skipped)');
+            }
+            state.currentView = 'results';
+            render();
+        };
+
+        // --- HELPER FUNCTIONS ---
+
+        /** Sets the dynamic subtitle for the current view. */
+        const setHeader = (title) => {
+            document.getElementById('current-title').textContent = title;
+        };
+        
+        /** Sets the academic class and re-renders the user info view. */
+        window.selectAcademicClass = (classNumber) => {
+            state.academicClass = classNumber;
+            render(); // Re-render to show the selected button state
+        };
+
+        /** Renders the main content based on the current application state. */
+        const render = () => {
+            if (state.currentView !== 'quiz') {
+                stopTimer(); // Only stop timer if leaving the quiz view
+            }
+            appDiv.innerHTML = '';
+            
+            switch (state.currentView) {
+                case 'userInfo':
+                    renderUserInfo();
+                    break;
+                case 'classSelection':
+                    renderClassSelection();
+                    break;
+                case 'levelSelection':
+                    renderLevelSelection();
+                    break;
+                case 'quiz':
+                    renderQuiz();
+                    // Start timer only on the first question render
+                    if (state.currentQuestionIndex === 0) {
+                        startTotalTimer();
+                    }
+                    break;
+                case 'results':
+                    renderResults();
+                    break;
+            }
+        };
+
+        // --- VIEW RENDERERS (Optimized for Animation and UX) ---
+        
+        const renderUserInfo = () => {
+            setHeader('Enter Student Details');
+            let html = `
+                <div class="bg-gray-700 p-6 rounded-xl shadow-xl space-y-6">
+                    <div class="space-y-2">
+                        <label for="userNameInput" class="block text-sm font-bold text-indigo-400">Your Name</label>
+                        <input type="text" id="userNameInput" value="${state.userName}" placeholder="e.g., Virat Kohli"
+                               class="w-full px-4 py-3 rounded-lg bg-gray-600 border border-gray-500 focus:ring-indigo-500 focus:border-indigo-500 text-white placeholder-gray-400 shadow-inner"
+                               maxlength="50">
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="block text-sm font-bold text-indigo-400 mb-3">Academic Class (1-12)</label>
+                        <div class="grid grid-cols-4 sm:grid-cols-6 gap-2">
+            `;
+            // Generate buttons 1 to 12
+            for (let i = 1; i <= 12; i++) {
+                const isSelected = state.academicClass == i;
+                const buttonClass = isSelected 
+                    ? 'class-selected bg-indigo-600 border-indigo-300' 
+                    : 'bg-gray-600 border-gray-500 hover:bg-gray-500';
+                
+                html += `
+                    <button onclick="selectAcademicClass(${i})"
+                        class="class-btn p-3 rounded-md text-sm font-semibold border-2 transition ${buttonClass}">
+                        ${i}
+                    </button>
+                `;
+            }
+
+            html += `
+                        </div>
+                    </div>
+
+                    <div id="userInfoError" class="text-red-400 text-sm font-medium hidden text-center p-2 rounded-md bg-red-900 bg-opacity-30">
+                        Please enter your name and select your class level to proceed.
+                    </div>
+
+                    <button onclick="saveUserInfo()"
+                        class="action-btn w-full py-3 px-6 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-lg shadow-lg">
+                        Select Subject →
+                    </button>
+                </div>
+            `;
+            appDiv.innerHTML = html;
+        };
+
+
+        const renderClassSelection = () => {
+            setHeader(`Select a Subject for Class ${state.academicClass}`);
+            const classes = Object.keys(quizData);
+
+            let html = '<div class="grid grid-cols-2 md:grid-cols-3 gap-4">';
+            classes.forEach(className => {
+                html += `
+                    <button onclick="selectClass('${className}')"
+                        class="subject-btn w-full p-4 rounded-lg text-center bg-indigo-600 hover:bg-indigo-700 text-lg font-semibold shadow-xl hover:shadow-2xl card-transition">
+                        ${className}
+                    </button>
+                `;
+            });
+            html += `</div>
+                <button onclick="state.currentView = 'userInfo'; render();"
+                    class="action-btn mt-6 w-full py-2 px-4 rounded-md bg-gray-600 hover:bg-gray-700 font-medium card-transition">
+                    ← Change Details
+                </button>
+            `;
+            appDiv.innerHTML = html;
+        };
+
+        const renderLevelSelection = () => {
+            const className = state.selectedClass;
+            setHeader(`Select Difficulty for ${className}`);
+            const levels = Object.keys(quizData[className]);
+
+            let html = '<div class="grid grid-cols-1 md:grid-cols-3 gap-4">';
+            levels.forEach(levelName => {
+                const timerDuration = quizTimers[levelName];
+                const timerText = timerDuration > 0 
+                    ? ` (${timerDuration}s Total)` 
+                    : ' (No Timer)';
+
+                html += `
+                    <button onclick="selectLevel('${levelName}')"
+                        class="subject-btn w-full p-4 rounded-lg text-center bg-emerald-600 hover:bg-emerald-700 text-lg font-semibold shadow-xl hover:shadow-2xl card-transition">
+                        ${levelName}
+                        <span class="block text-sm font-normal opacity-80">${timerText}</span>
+                    </button>
+                `;
+            });
+            html += `</div>
+                <button onclick="state.currentView = 'classSelection'; render();"
+                    class="action-btn mt-6 w-full py-2 px-4 rounded-md bg-gray-600 hover:bg-gray-700 font-medium card-transition">
+                    ← Back to Subjects
+                </button>
+            `;
+            appDiv.innerHTML = html;
+        };
+
+        const renderQuiz = () => {
+            setHeader(`Quiz: ${state.selectedClass} - ${state.selectedLevel}`);
+            const currentQ = state.questions[state.currentQuestionIndex];
+            const qIndex = state.currentQuestionIndex + 1;
+            const isTimed = state.totalTime > 0;
+
+            if (!currentQ) {
+                // Quiz is finished, go to results
+                state.currentView = 'results';
+                render();
+                return;
+            }
+            
+            let timerSection = '';
+            if (isTimed) {
+                // Determine initial percentage for progress bar visualization
+                const initialPercentage = (state.timeLeft / state.totalTime) * 100;
+                let barColorClass = '';
+                if (initialPercentage <= 20) {
+                    barColorClass = 'progress-bar-danger';
+                } else if (initialPercentage <= 40) {
+                    barColorClass = 'progress-bar-warning';
+                }
+
+                timerSection = `
+                    <div class="mb-4">
+                        <div class="text-center text-lg font-bold ${state.timeLeft <= 10 ? 'timer-low' : 'text-yellow-400'}">
+                            <span id="timer-display">Time Left: ${state.timeLeft}s</span>
+                        </div>
+                        <div class="w-full bg-gray-600 rounded-full mt-2 overflow-hidden">
+                            <div id="progress-bar" style="width: ${initialPercentage}%;" class="rounded-full ${barColorClass}"></div>
+                        </div>
+                    </div>
+                `;
+            } else {
+                timerSection = `
+                    <div class="mb-4 py-2 text-center text-lg font-bold text-gray-400 border-b border-gray-600">
+                        No Timer - Take Your Time!
+                    </div>
+                `;
+            }
+
+            let html = `
+                <div class="bg-gray-700 p-6 rounded-lg shadow-xl">
+                    <div class="mb-4 flex justify-between items-center text-indigo-300 text-sm font-medium">
+                        <span>Question ${qIndex} of ${state.questions.length}</span>
+                        <span>Score: ${state.score}</span>
+                    </div>
+
+                    ${timerSection}
+                    
+                    <h2 class="text-xl font-bold mb-6 text-white">${currentQ.q}</h2>
+                    
+                    <div class="space-y-3">
+            `;
+
+            currentQ.options.forEach((option, index) => {
+                const escapedOption = option.replace(/'/g, "\\'");
+                html += `
+                    <button onclick="submitAnswer('${escapedOption}')"
+                        class="card-transition w-full text-left p-3 rounded-md bg-gray-600 hover:bg-indigo-500 hover:shadow-lg font-medium">
+                        ${String.fromCharCode(65 + index)}. ${option}
+                    </button>
+                `;
+            });
+
+            html += `
+                    </div>
+                </div>
+            `;
+            appDiv.innerHTML = html;
+            
+            // Crucial: Render LaTeX math content using MathJax
+            MathJax.typesetPromise([appDiv]).catch((err) => console.error("MathJax error:", err));
+        };
+
+        const renderResults = () => {
+            setHeader('Quiz Complete!');
+            const total = state.questions.length;
+            const percentage = ((state.score / total) * 100).toFixed(1);
+            const timeTaken = state.totalTime - state.timeLeft;
+            const isTimed = state.totalTime > 0;
+
+            let userInfoDisplay = '';
+            if (state.userName || state.academicClass !== null) {
+                 userInfoDisplay = `
+                    <p class="text-lg mb-1 font-semibold text-gray-300">
+                        ${state.userName ? `Student: ${state.userName}` : ''}
+                    </p>
+                    ${state.academicClass !== null ? `<p class="text-md mb-4 text-indigo-300">Academic Class: ${state.academicClass}</p>` : ''}
+                 `;
+            }
+            
+            let html = `
+                <div class="bg-gray-700 p-8 rounded-xl shadow-xl text-center">
+                    ${userInfoDisplay}
+                    <p class="text-2xl mb-2 font-semibold text-indigo-300">
+                        Result for ${state.selectedClass} - ${state.selectedLevel} Quiz
+                    </p>
+                    <p class="text-5xl font-extrabold my-4">
+                        ${state.score} / ${total}
+                    </p>
+                    <p class="text-xl mb-3 text-emerald-400 font-bold">
+                        (${percentage}%)
+                    </p>
+                    ${isTimed ? `
+                        <p class="text-sm text-gray-400 mb-6">
+                            Time Used: ${timeTaken} seconds (Total Time: ${state.totalTime}s)
+                        </p>
+                    ` : ''}
+                    
+                    <button onclick="restartQuiz()"
+                        class="action-btn w-full py-3 px-6 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-lg shadow-lg">
+                        Start New Quiz
+                    </button>
+                </div>
+                
+                <div class="mt-8">
+                    <h3 class="text-2xl font-semibold mb-4 text-indigo-400">Review Answers</h3>
+                    ${state.questions.map((q, i) => {
+                        const userAnswerText = state.userAnswers[i] || 'No Answer (Timeout/Skipped)';
+                        const isCorrect = (userAnswerText !== 'No Answer (Timeout/Skipped)' && userAnswerText === q.a);
+                        const bgColor = (userAnswerText === 'No Answer (Timeout/Skipped)') ? 'bg-gray-600' : (isCorrect ? 'bg-green-800' : 'bg-red-800');
+                        const icon = isCorrect ? '✓' : '✗';
+
+                        return `
+                            <div class="p-4 rounded-lg mb-3 ${bgColor} bg-opacity-70 card-transition">
+                                <p class="font-bold text-lg mb-1">${i + 1}. ${q.q}</p>
+                                <p class="text-sm">Your Answer: <span class="font-medium">${userAnswerText}</span></p>
+                                <p class="text-sm">Correct Answer: <span class="font-medium">${q.a}</span> ${icon}</p>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+            appDiv.innerHTML = html;
+            
+            // Crucial: Render LaTeX math content using MathJax
+            MathJax.typesetPromise([appDiv]).catch((err) => console.error("MathJax error:", err));
+        };
+
+        // --- ACTION HANDLERS ---
+        
+        window.saveUserInfo = () => {
+            const nameInput = document.getElementById('userNameInput').value.trim();
+            const errorDiv = document.getElementById('userInfoError');
+
+            if (nameInput === '' || state.academicClass === null) {
+                errorDiv.classList.remove('hidden');
+                state.userName = nameInput; 
+                return;
+            }
+
+            errorDiv.classList.add('hidden');
+            state.userName = nameInput;
+            state.currentView = 'classSelection';
+            render();
+        };
+
+        window.selectClass = (className) => {
+            state.selectedClass = className;
+            state.currentView = 'levelSelection';
+            render();
+        };
+
+        window.selectLevel = (levelName) => {
+            state.selectedLevel = levelName;
+            
+            // Initialize quiz state
+            state.questions = quizData[state.selectedClass][state.selectedLevel];
+            state.currentQuestionIndex = 0;
+            state.score = 0;
+            state.userAnswers = [];
+            state.totalTime = quizTimers[levelName] || 0; // Set total time
+            state.timeLeft = state.totalTime; // Initialize timeLeft
+
+            state.currentView = 'quiz';
+            render();
+        };
+
+        window.submitAnswer = (selectedOption) => {
+            const currentQ = state.questions[state.currentQuestionIndex];
+            
+            let answerToRecord = selectedOption;
+
+            // This condition should only be hit if the user manually skips or if an error occurs.
+            // The timer running out now forces the quiz end globally.
+            if (selectedOption === 'TIMEOUT_NO_ANSWER') {
+                answerToRecord = 'No Answer (Skipped/Internal)';
+            } else if (selectedOption === currentQ.a) {
+                state.score++;
+            }
+            
+            state.userAnswers.push(answerToRecord);
+
+            // Move to the next question
+            state.currentQuestionIndex++;
+
+            // Check if the quiz is over
+            if (state.currentQuestionIndex >= state.questions.length) {
+                state.currentView = 'results';
+            }
+            
+            // Re-render the next question. The timer keeps running automatically.
+            render();
+        };
+
+        window.restartQuiz = () => {
+            stopTimer(); // Ensure the interval is cleared
+            state = {
+                currentView: 'userInfo', 
+                userName: state.userName, 
+                academicClass: state.academicClass,
+                selectedClass: null,
+                selectedLevel: null,
+                currentQuestionIndex: 0,
+                score: 0,
+                userAnswers: [],
+                questions: [],
+                timerId: null,
+                timeLeft: 0,
+                totalTime: 0
+            };
+            render();
+        };
+
+        // Initialize the application when the script loads
+        window.onload = render;
+    </script>
+</body>
+</html>
